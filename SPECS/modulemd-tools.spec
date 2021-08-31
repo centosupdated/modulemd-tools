@@ -1,20 +1,18 @@
 Name: modulemd-tools
 Version: 0.7
-Release: 4%{?dist}
+Release: 6%{?dist}
 Summary: Collection of tools for parsing and generating modulemd YAML files
 License: MIT
 BuildArch: noarch
 
 URL: https://github.com/rpm-software-management/modulemd-tools
 Source0: https://github.com/rpm-software-management/modulemd-tools/archive/%{version}/%{name}-%{version}.tar.gz
-
-Patch1: 0001-Dont-generate-manpages-on-the-fly.patch
+Patch0: modulemd-tools-0.7-1-to-modulemd-tools-0.7-6.patch
 
 BuildRequires: createrepo_c
 BuildRequires: python3-devel
 BuildRequires: python3-setuptools
 BuildRequires: python3-libmodulemd >= 2.9.3
-BuildRequires: python3-click
 BuildRequires: python3-dnf
 BuildRequires: python3-hawkey
 BuildRequires: python3-createrepo_c
@@ -22,7 +20,6 @@ BuildRequires: python3-pyyaml
 BuildRequires: python3-pytest
 
 Requires: createrepo_c
-Requires: python3-click
 Requires: python3-dnf
 Requires: python3-hawkey
 Requires: python3-createrepo_c
@@ -51,10 +48,12 @@ modulemd-generate-macros - Generate module-build-macros SRPM package, which is
     a central piece for building modules. It should be present in the buildroot
     before any other module packages are submitted to be built.
 
+bld2repo - Simple tool for dowloading build required RPMs of a modular build from koji.
+
 
 %prep
 %setup -q
-%patch1 -p1
+%patch0 -p1
 
 
 %build
@@ -63,6 +62,18 @@ cd repo2module
 cd ..
 
 cd dir2module
+%py3_build
+cd ..
+
+cd createrepo_mod
+%py3_build
+cd ..
+
+cd modulemd-merge
+%py3_build
+cd ..
+
+cd modulemd_tools
 %py3_build
 cd ..
 
@@ -76,24 +87,46 @@ cd dir2module
 %py3_install
 cd ..
 
-cp createrepo_mod/createrepo_mod.py %{buildroot}%{_bindir}/createrepo_mod
-cp modulemd-merge/modulemd-merge.py %{buildroot}%{_bindir}/modulemd-merge
+cd createrepo_mod
+%py3_install
+cd ..
+
+cd modulemd-merge
+%py3_install
+cd ..
+
+cd modulemd_tools
+%py3_install
+cd ..
+
 cp modulemd-generate-macros/modulemd-generate-macros.py \
     %{buildroot}%{_bindir}/modulemd-generate-macros
-
-cp -r modulemd_tools/modulemd_tools %{buildroot}%{python3_sitelib}/modulemd_tools
 
 install -d %{buildroot}%{_mandir}/man1
 cp man/*.1 %{buildroot}%{_mandir}/man1/
 
 
 %check
+export PATH={buildroot}%{_bindir}:$PATH
+
 cd repo2module
-%{__python3} -m pytest
+%{python3} -m pytest -vv
 cd ..
 
 cd dir2module
-%{__python3} -m pytest
+%{python3} -m pytest -vv
+cd ..
+
+cd createrepo_mod
+%{python3} -m pytest -vv
+cd ..
+
+cd modulemd-merge
+%{python3} -m pytest -vv -s
+cd ..
+
+cd modulemd_tools
+%{python3} -m pytest -vv
 cd ..
 
 
@@ -104,21 +137,66 @@ cd ..
 %{python3_sitelib}/repo2module-*.egg-info/
 %{python3_sitelib}/dir2module
 %{python3_sitelib}/dir2module-*.egg-info/
+%{python3_sitelib}/createrepo_mod
+%{python3_sitelib}/createrepo_mod-*.egg-info/
+%{python3_sitelib}/modulemd_merge
+%{python3_sitelib}/modulemd_merge-*.egg-info/
+%{python3_sitelib}/modulemd_tools
+%{python3_sitelib}/modulemd_tools-*.egg-info/
 %{_bindir}/repo2module
 %{_bindir}/dir2module
 %{_bindir}/createrepo_mod
 %{_bindir}/modulemd-merge
 %{_bindir}/modulemd-generate-macros
-%{python3_sitelib}/modulemd_tools
 
 %{_mandir}/man1/repo2module.1*
 %{_mandir}/man1/dir2module.1*
 %{_mandir}/man1/createrepo_mod.1*
 %{_mandir}/man1/modulemd-merge.1*
 %{_mandir}/man1/modulemd-generate-macros.1.*
+%{_mandir}/man1/bld2repo.1.*
 
 
 %changelog
+* Fri Aug 27 2021 Jakub Kadlcik <jkadlcik@redhat.com> 0.7-6
+- Do not install bld2repo as RHEL8 doesn't have python3-koji
+  (jkadlcik@redhat.com)
+- Drop the Patch1 and make the change directly in this repository
+  (jkadlcik@redhat.com)
+- Use UpstreamBuilder instead of DistributionBuilder (jkadlcik@redhat.com)
+- Skip some tests because they require binary files (jkadlcik@redhat.com)
+
+* Thu Aug 26 2021 Jakub Kadlcik <jkadlcik@redhat.com> 0.7-5
+- Update to new upstream version
+
+* Mon Aug 23 2021 Jakub Kadlcik <frostyx@email.cz> 0.11-1
+- modulemd_tools: compatibility for upgrade_ext on EPEL8 (frostyx@email.cz)
+- modulemd_tools: compatibility for read_packager_string on EPEL8
+  (frostyx@email.cz)
+- dir2module: generate also profiles and modulemd-defaults file
+  (frostyx@email.cz)
+- modulemd_tools: use upgrade_ext instead of upgrade (frostyx@email.cz)
+- modulemd_tools: use read_packager_string instead of read_string
+  (frostyx@email.cz)
+- Add installation instructions (frostyx@email.cz)
+- bld2repo: do not create empty repos when --result-dir is used
+  (kdudka@redhat.com)
+- bld2repo: print status in a more intuitive format (kdudka@redhat.com)
+- tito: stop releasing for Fedora 32 (frostyx@email.cz)
+
+* Mon Jun 14 2021 Jakub Kadlcik <frostyx@email.cz> 0.10-1
+- Added bld2repo (mcurlej@redhat.com)
+
+* Fri Apr 09 2021 Jakub Kadlcik <frostyx@email.cz> 0.9-1
+- repo2module: drop python-click dependency (frostyx@email.cz)
+
+* Tue Apr 06 2021 Jakub Kadlcik <frostyx@email.cz> 0.8-1
+- modulemd_tools: drop python3-parameterized dependency (frostyx@email.cz)
+- Package modulemd_tools helper lib (fvalder@redhat.com)
+- Add modulemd-merge tests (fvalder@redhat.com)
+- Add createrepo_mod tests (fvalder@redhat.com)
+- Replace master in fedora releaser to rawhide (frostyx@email.cz)
+
 * Tue Mar 02 2021 Jakub Kadlčík <jkadlcik@redhat.com> - 0.7-4
 - Rebuild for 8.5.0
 
